@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C Scott - Image Studio Beta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://js.puter.com/v2/" defer></script>
+<style>
+:root{
+  --bg:#0f0f11; --panel:#18181b; --line:#2a2a2e; --text:#f2f2f3; --muted:#9a9aa2;
+  --red:#c62a2f; --red-hi:#e0343a; --frame:#0a0a0b;
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{min-height:100vh;padding:24px clamp(16px,4vw,56px) 48px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 auto 28px;max-width:1280px}
+header h1{margin:0;font-size:20px;font-weight:600;letter-spacing:.01em}
+header .sub{color:var(--muted);font-size:13px}
+.seg{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.seg button{background:transparent;color:var(--muted);border:0;padding:8px 14px;font:inherit;font-size:12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--red);color:#fff}
+.mark{display:inline-block;width:6px;height:12px;background:var(--red);transform:skewX(-20deg);margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,48px);max-width:1280px;margin:0 auto}
+.col{display:flex;flex-direction:column;align-items:center;gap:18px}
+.card{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 16px 20px}
+.card h2{margin:0 0 10px;font-size:12px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center}
+.frame{position:relative;aspect-ratio:1/1;width:100%;background:var(--frame);border:1.5px solid var(--red);border-radius:2px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.frame img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.hint{color:var(--muted);font-size:13px;text-align:center;padding:16px;line-height:1.5}
+.drop{cursor:pointer;transition:background .15s}
+.drop.over{background:#220e10}
+textarea{width:100%;height:100%;resize:none;background:var(--frame);color:var(--text);border:0;outline:0;padding:14px;font:inherit;font-size:14px;line-height:1.5}
+textarea::placeholder{color:#62626a}
+.presets{display:flex;gap:8px;margin-bottom:10px}
+.presets select{flex:1;min-width:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{background:var(--red);color:#fff;border:1px solid #d8454a;border-radius:3px;padding:10px 20px;font:inherit;font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;min-width:110px;transition:background .15s}
+.btn:hover:not(:disabled){background:var(--red-hi)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.sm{padding:7px 12px;min-width:0;font-size:11px}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--text)}
+.btn.ghost:hover:not(:disabled){background:#222226}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.spin{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:rgba(10,10,11,.82);font-size:13px;color:var(--muted)}
+.spin.on{display:flex}
+.ring{width:30px;height:30px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:r .9s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ring{animation-duration:3s}}
+.steps{max-width:1280px;margin:0 auto 22px;font-size:13px;color:var(--muted);line-height:1.6}
+.settings{max-width:1280px;margin:36px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.settings summary{cursor:pointer;padding:14px 16px;font-size:12px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;padding:4px 16px 20px}
+label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+input,select{background:var(--frame);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:9px 10px;font:inherit;font-size:13px}
+.note{grid-column:1/-1;font-size:12px;color:var(--muted);line-height:1.5;margin:0}
+#status{max-width:1280px;margin:18px auto 0;min-height:20px;font-size:13px;color:var(--muted);text-align:center}
+#status.err{color:#ff7b80}
+body:not([data-mode="app"]) .app-only,body:not([data-mode="api"]) .api-only,body:not([data-mode="free"]) .free-only,body[data-mode="app"] .run-row{display:none!important}
+@media (max-width:900px){.grid{grid-template-columns:1fr;max-width:460px}.seg{margin-left:0}}
+</style>
+</head>
+<body data-mode="free">
+<header>
+  <h1><span class="mark"></span>Steadfast Image Studio</h1>
+  <span class="sub">Edit an image with one specific prompt</span>
+  <div class="seg" role="group" aria-label="Mode">
+    <button id="mFree" aria-pressed="true">Free (Puter)</button>
+    <button id="mApp" aria-pressed="false">Gemini app</button>
+    <button id="mApi" aria-pressed="false">API (paid)</button>
+  </div>
+</header>
+
+<p class="steps app-only">1. Upload your image and pick a prompt. 2. Copy the image and the prompt, then open Gemini and paste both. 3. Drop Gemini's result into Final image and download it.</p>
+
+<main class="grid">
+  <section class="col">
+    <div class="card">
+      <h2><span class="mark"></span>Original image</h2>
+      <div class="frame drop" id="drop" tabindex="0" role="button" aria-label="Drop or choose a base image">
+        <div class="hint" id="dropHint">Drop an image here, paste one, or press Upload.<br>PNG, JPG or WebP, up to 25 MB.</div>
+        <img id="orig" alt="Original image" hidden>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn" id="upload">Upload</button>
+      <button class="btn ghost app-only" id="copyImg" disabled>Copy image</button>
+    </div>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+  </section>
+
+  <section class="col">
+    <div class="card">
+      <h2><span class="mark"></span>Prompt</h2>
+      <div class="presets">
+        <select id="presetSel" aria-label="Saved prompts"></select>
+        <button class="btn ghost sm" id="presetSave">Save</button>
+        <button class="btn ghost sm" id="presetDel">Delete</button>
+      </div>
+      <div class="frame">
+        <textarea id="prompt" placeholder="Describe the exact change. Example: Keep the building and camera angle identical. Change the sky to a clear sunset and add warm light to the windows." aria-label="Prompt"></textarea>
+      </div>
+    </div>
+    <div class="row app-only">
+      <button class="btn" id="copyPrompt" disabled>Copy prompt</button>
+      <button class="btn ghost" id="openG">Open Gemini</button>
+    </div>
+    <div class="row run-row"><button class="btn" id="run" disabled>Run</button></div>
+  </section>
+
+  <section class="col">
+    <div class="card">
+      <h2><span class="mark"></span>Final image</h2>
+      <div class="frame" id="finalFrame">
+        <div class="hint" id="finalHint"></div>
+        <img id="final" alt="Final image" hidden>
+        <div class="spin" id="spin" role="status"><div class="ring"></div><span>Generating…</span></div>
+      </div>
+    </div>
+    <button class="btn" id="download" disabled>Download</button>
+  </section>
+</main>
+
+<div id="status" role="status" aria-live="polite"></div>
+
+<details class="settings free-only">
+  <summary><span class="mark"></span>Free mode settings</summary>
+  <div class="sgrid">
+    <label>Model
+      <input id="pModel" list="pModels" value="google/gemini-2.5-flash-image">
+      <datalist id="pModels">
+        <option value="google/gemini-2.5-flash-image">Nano Banana</option>
+        <option value="google/gemini-3.1-flash-image">Nano Banana 2</option>
+        <option value="google/gemini-3-pro-image">Nano Banana Pro</option>
+        <option value="black-forest-labs/flux-2-dev">FLUX.2 dev</option>
+      </datalist>
+    </label>
+    <p class="note">Free mode runs through Puter.js. No API key is needed, but the first time you press Run, a Puter window asks you to sign in or create a free account. Usage counts against that account under Puter\u2019s own terms. Model names and limits are Puter\u2019s to change; if one fails, try another from the list.</p>
+  </div>
+</details>
+
+<details class="settings api-only" id="settings">
+  <summary><span class="mark"></span>API settings</summary>
+  <div class="sgrid">
+    <label>Gemini API key
+      <input type="password" id="key" autocomplete="off" placeholder="Paste your key">
+    </label>
+    <label>Model
+      <input id="model" list="models" value="gemini-2.5-flash-image">
+      <datalist id="models">
+        <option value="gemini-2.5-flash-image">Nano Banana</option>
+        <option value="gemini-3-pro-image-preview">Nano Banana Pro</option>
+      </datalist>
+    </label>
+    <label>Aspect ratio
+      <select id="ratio">
+        <option value="">Auto (match original)</option>
+        <option>1:1</option><option>3:2</option><option>2:3</option><option>4:3</option>
+        <option>3:4</option><option>16:9</option><option>9:16</option><option>21:9</option>
+      </select>
+    </label>
+    <label>Resolution (Pro models only)
+      <select id="size"><option>1K</option><option>2K</option><option>4K</option></select>
+    </label>
+    <p class="note">API mode needs a paid Gemini API key (image generation isn't on Google's free API tier). The key is saved in this browser only and sent straight to Google. Keep a spend limit on it.</p>
+  </div>
+</details>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const drop=$('drop'), file=$('file'), orig=$('orig'), fin=$('final'), spin=$('spin');
+  const runBtn=$('run'), dlBtn=$('download'), status=$('status'), promptEl=$('prompt');
+  let baseB64=null, baseMime=null, resultUrl=null, resultExt='png', mode='free', lastHover=null;
+
+  const store={
+    get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+    set(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  };
+  function say(msg,err){status.textContent=msg||'';status.className=err?'err':''}
+
+  // ---- mode ----
+  function setMode(m){
+    mode=m;document.body.dataset.mode=m;store.set('sis_mode',m);
+    $('mFree').setAttribute('aria-pressed',m==='free');
+    $('mApp').setAttribute('aria-pressed',m==='app');
+    $('mApi').setAttribute('aria-pressed',m==='api');
+    $('finalFrame').classList.toggle('drop',m==='app');
+    if(m==='app')$('finalFrame').setAttribute('tabindex','0');else $('finalFrame').removeAttribute('tabindex');
+    if(!resultUrl)$('finalHint').textContent=m==='app'?'Paste or drop Gemini\u2019s result here.':'Your result appears here.';
+    if(m==='api'&&!$('key').value)$('settings').open=true;
+    say('');refresh();
+  }
+  $('mFree').onclick=()=>setMode('free');
+  $('mApp').onclick=()=>setMode('app');
+  $('mApi').onclick=()=>setMode('api');
+
+  // ---- saved settings ----
+  ['key','model','ratio','size','pModel'].forEach(k=>{
+    const v=store.get('sis_'+k); if(v!==null)$(k).value=v;
+    $(k).addEventListener('change',()=>{store.set('sis_'+k,$(k).value);refresh()});
+    $(k).addEventListener('input',refresh);
+  });
+
+  // ---- prompt presets ----
+  let presets={};
+  try{presets=JSON.parse(store.get('sis_presets')||'{}')||{}}catch(e){presets={}}
+  function drawPresets(sel){
+    const s=$('presetSel');s.innerHTML='';
+    const c=document.createElement('option');c.value='';c.textContent='Custom prompt';s.appendChild(c);
+    Object.keys(presets).forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;s.appendChild(o)});
+    s.value=sel&&presets[sel]!==undefined?sel:'';
+  }
+  $('presetSel').onchange=()=>{
+    const n=$('presetSel').value;
+    if(n){promptEl.value=presets[n];store.set('sis_prompt',promptEl.value);store.set('sis_preset',n)}
+    else store.set('sis_preset','');
+    refresh();
+  };
+  $('presetSave').onclick=()=>{
+    const text=promptEl.value.trim();
+    if(!text){say('Write a prompt before saving it.',true);return}
+    const cur=$('presetSel').value;
+    const name=(window.prompt('Name this prompt:',cur||'')||'').trim();
+    if(!name)return;
+    presets[name]=text;store.set('sis_presets',JSON.stringify(presets));store.set('sis_preset',name);
+    drawPresets(name);say('Saved \u201c'+name+'\u201d.');
+  };
+  $('presetDel').onclick=()=>{
+    const n=$('presetSel').value;
+    if(!n){say('Choose a saved prompt to delete.',true);return}
+    if(!window.confirm('Delete the saved prompt \u201c'+n+'\u201d?'))return;
+    delete presets[n];store.set('sis_presets',JSON.stringify(presets));store.set('sis_preset','');
+    drawPresets('');say('Deleted.');
+  };
+  const p=store.get('sis_prompt'); if(p)promptEl.value=p;
+  drawPresets(store.get('sis_preset'));
+  promptEl.addEventListener('input',()=>{
+    store.set('sis_prompt',promptEl.value);
+    const n=$('presetSel').value;
+    if(n&&presets[n]!==promptEl.value){$('presetSel').value='';store.set('sis_preset','')}
+    refresh();
+  });
+
+  function refresh(){
+    const hasP=!!promptEl.value.trim();
+    runBtn.disabled=!(baseB64&&hasP&&(mode!=='api'||$('key').value.trim()));
+    $('copyPrompt').disabled=!hasP;
+    $('copyImg').disabled=!baseB64;
+  }
+
+  // ---- original image ----
+  function loadFile(f){
+    if(!f||!/^image\/(png|jpeg|webp)$/.test(f.type)){say('Choose a PNG, JPG or WebP image.',true);return}
+    if(f.size>25*1024*1024){say('That image is over 25 MB. Choose a smaller one.',true);return}
+    const url=URL.createObjectURL(f), img=new Image();
+    img.onload=()=>{
+      const max=2048, s=Math.min(1,max/Math.max(img.width,img.height));
+      if(s<1){
+        const c=document.createElement('canvas');
+        c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        baseMime=f.type==='image/png'?'image/png':'image/jpeg';
+        baseB64=c.toDataURL(baseMime,.93).split(',')[1];
+        orig.src='data:'+baseMime+';base64,'+baseB64;
+        finishLoad();
+      }else{
+        const r=new FileReader();
+        r.onload=()=>{baseMime=f.type;baseB64=String(r.result).split(',')[1];orig.src=r.result;finishLoad()};
+        r.readAsDataURL(f);
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror=()=>say('That file could not be read as an image.',true);
+    img.src=url;
+  }
+  function finishLoad(){orig.hidden=false;$('dropHint').hidden=true;say('');refresh()}
+
+  $('upload').onclick=()=>file.click();
+  const key=(el,fn)=>el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}});
+  drop.onclick=()=>file.click();key(drop,()=>file.click());
+  file.onchange=()=>{if(file.files[0])loadFile(file.files[0]);file.value=''};
+
+  // ---- final image (app mode: user brings Gemini's result back) ----
+  function showFinal(url,ext){
+    if(resultUrl&&resultUrl!==url)URL.revokeObjectURL(resultUrl);
+    resultUrl=url;resultExt=ext||'png';
+    fin.src=url;fin.hidden=false;$('finalHint').hidden=true;dlBtn.disabled=false;
+  }
+  function loadFinal(f){
+    if(!f||!/^image\//.test(f.type)){say('Choose an image file.',true);return}
+    showFinal(URL.createObjectURL(f),/jpe?g/.test(f.type)?'jpg':/webp/.test(f.type)?'webp':'png');
+    say('');
+  }
+  const ff=$('finalFrame'), resFile=document.createElement('input');
+  resFile.type='file';resFile.accept='image/*';resFile.hidden=true;document.body.appendChild(resFile);
+  resFile.onchange=()=>{if(resFile.files[0])loadFinal(resFile.files[0]);resFile.value=''};
+  ff.onclick=()=>{if(mode==='app')resFile.click()};
+  key(ff,()=>{if(mode==='app')resFile.click()});
+
+  // ---- drag, drop and paste ----
+  [[drop,loadFile,'orig'],[ff,loadFinal,'final']].forEach(([el,fn,id])=>{
+    ['dragenter','dragover'].forEach(t=>el.addEventListener(t,e=>{
+      if(id==='final'&&mode!=='app')return;e.preventDefault();el.classList.add('over')}));
+    ['dragleave','drop'].forEach(t=>el.addEventListener(t,e=>{e.preventDefault();el.classList.remove('over')}));
+    el.addEventListener('drop',e=>{if(id==='final'&&mode!=='app')return;fn(e.dataTransfer.files[0])});
+    ['mouseenter','focus','touchstart'].forEach(t=>el.addEventListener(t,()=>{lastHover=id}));
+  });
+  document.addEventListener('paste',e=>{
+    const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));
+    if(!it)return;
+    const f=it.getAsFile();
+    const target=mode==='app'?(lastHover||(baseB64?'final':'orig')):'orig';
+    if(target==='final')loadFinal(f);else loadFile(f);
+  });
+
+  // ---- app mode actions ----
+  async function copyText(t){
+    try{await navigator.clipboard.writeText(t);return true}
+    catch(e){
+      const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();
+      let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok;
+    }
+  }
+  $('copyPrompt').onclick=async()=>{
+    const ok=await copyText(promptEl.value.trim());
+    say(ok?'Prompt copied. In Gemini, paste your image first, then the prompt.':'Could not copy. Select the prompt and copy it manually.',!ok);
+  };
+  $('openG').onclick=()=>window.open('https://gemini.google.com/app','_blank','noopener');
+  $('copyImg').onclick=async()=>{
+    try{
+      const im=new Image();im.src=orig.src;await im.decode();
+      const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+      c.getContext('2d').drawImage(im,0,0);
+      const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+      say('Image copied. Paste it into Gemini, then paste the prompt.');
+    }catch(e){say('Could not copy the image here. Save it and upload it in Gemini instead.',true)}
+  };
+
+  // ---- API mode ----
+  async function runFree(){
+    if(typeof puter==='undefined'){say('Puter could not load. Check your connection or disable any ad blocker for this page.',true);return}
+    const model=$('pModel').value.trim();
+    runBtn.disabled=true;dlBtn.disabled=true;spin.classList.add('on');
+    say('If a Puter window opens, sign in to continue.');
+    try{
+      const img=await puter.ai.txt2img(promptEl.value.trim(),{model:model,input_image:baseB64,input_image_mime_type:baseMime});
+      let url=img.src,ext='png';
+      try{
+        const b=await (await fetch(url)).blob();
+        ext=/jpe?g/.test(b.type)?'jpg':/webp/.test(b.type)?'webp':'png';
+        url=URL.createObjectURL(b);
+      }catch(_){}
+      showFinal(url,ext);say('');
+    }catch(e){
+      const m=(e&&(e.error&&e.error.message||e.message))||(typeof e==='string'?e:'')||'Generation failed. Try a different model in Free mode settings.';
+      say(m,true);dlBtn.disabled=!resultUrl;
+    }finally{spin.classList.remove('on');refresh()}
+  }
+  runBtn.onclick=async()=>{
+    if(mode==='free'){return runFree()}
+    const k=$('key').value.trim(), model=$('model').value.trim();
+    const cfg={responseModalities:['TEXT','IMAGE']}, ic={};
+    if($('ratio').value)ic.aspectRatio=$('ratio').value;
+    if(/pro/i.test(model))ic.imageSize=$('size').value;
+    if(Object.keys(ic).length)cfg.imageConfig=ic;
+    const body={contents:[{parts:[{text:promptEl.value.trim()},{inline_data:{mime_type:baseMime,data:baseB64}}]}],generationConfig:cfg};
+    runBtn.disabled=true;dlBtn.disabled=true;spin.classList.add('on');say('');
+    try{
+      const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify(body)});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(data.error?.message||('Request failed ('+res.status+').'));
+      if(data.promptFeedback?.blockReason)throw new Error('Blocked by Gemini safety filters ('+data.promptFeedback.blockReason+'). Adjust the prompt or image.');
+      const parts=data.candidates?.[0]?.content?.parts||[];
+      const ip=parts.find(x=>x.inlineData||x.inline_data);
+      if(!ip){const t=parts.map(x=>x.text).filter(Boolean).join(' ');throw new Error(t?('No image returned. Gemini said: '+t):'No image returned. Try rewording the prompt.')}
+      const d=ip.inlineData||ip.inline_data, mime=d.mimeType||d.mime_type||'image/png';
+      const bin=atob(d.data), arr=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+      showFinal(URL.createObjectURL(new Blob([arr],{type:mime})),mime.includes('jpeg')?'jpg':'png');
+      say(parts.map(x=>x.text).filter(Boolean).join(' '));
+    }catch(e){
+      say(e.message==='Failed to fetch'?'Could not reach Google. Check your connection and API key.':e.message,true);
+      dlBtn.disabled=!resultUrl;
+    }finally{spin.classList.remove('on');refresh()}
+  };
+
+  dlBtn.onclick=()=>{
+    if(!resultUrl)return;
+    const a=document.createElement('a');
+    a.href=resultUrl;a.download='steadfast-edit-'+Date.now()+'.'+resultExt;
+    document.body.appendChild(a);a.click();a.remove();
+  };
+
+  const sm=store.get('sis_mode');setMode(sm==='api'||sm==='app'?sm:'free');
+})();
+</script>
+</body>
+</html>
